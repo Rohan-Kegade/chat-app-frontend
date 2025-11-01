@@ -16,24 +16,29 @@ export default function ChatPage() {
   }, []);
 
   const fetchChats = async () => {
-    const { data } = await API.get("/chat");
-    setChats(data);
+    const { data } = await API.get("/api/chat");
+    setChats(data.data);
+
+    data.data.forEach((chat) => {
+      socket.emit("join chat", chat._id);
+    });
   };
 
   const selectChat = async (chat) => {
     setSelectedChat(chat);
-    const { data } = await API.get(`/messages/${chat._id}`);
-    setMessages(data);
+    const { data } = await API.get(`/api/messages/${chat._id}`);
+    setMessages(data.data);
     socket.emit("join chat", chat._id);
   };
 
   const sendMessage = async () => {
-    const { data } = await API.post("/messages", {
+    const { data } = await API.post("/api/messages", {
       content: newMessage,
       chatId: selectedChat._id,
     });
-    socket.emit("new message", data);
-    setMessages([...messages, data]);
+    const message = data.data;
+    socket.emit("new message", message);
+    setMessages((prev) => [...prev, message]);
     setNewMessage("");
   };
 
@@ -67,12 +72,13 @@ export default function ChatPage() {
       <div className="flex-1 flex flex-col">
         {selectedChat ? (
           <>
-            <div className="flex-1 overflow-y-auto p-4 space-y-2">
+            {/* Message Area */}
+            <div className="flex-1 overflow-y-auto p-4 flex flex-col space-y-2">
               {messages.map((m) => (
                 <div
                   key={m._id}
-                  className={`p-2 rounded-xl max-w-xs ${
-                    m.sender._id === user._id
+                  className={`p-2 rounded-xl max-w-xs break-words ${
+                    m.sender._id === user.id
                       ? "bg-blue-500 text-white self-end"
                       : "bg-gray-200 text-black self-start"
                   }`}
@@ -81,6 +87,8 @@ export default function ChatPage() {
                 </div>
               ))}
             </div>
+
+            {/* Input Bar */}
             <div className="p-3 border-t flex">
               <input
                 className="flex-1 border p-2 rounded"

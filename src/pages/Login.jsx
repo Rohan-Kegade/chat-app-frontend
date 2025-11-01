@@ -11,7 +11,6 @@ export default function Login() {
     e.preventDefault();
     try {
       const { data } = await API.post("/api/auth/login", { email, password });
-      console.log(data.token)
       localStorage.setItem("token", data.token);
       localStorage.setItem("user", JSON.stringify(data.data.user));
       navigate("/chats");
