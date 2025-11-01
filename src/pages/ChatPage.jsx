@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import { socket } from "../socket";
 import API from "../api/axiosConfig";
 import Navbar from "../components/Navbar";
+import { formatDate, formatTime } from "../utils/formatters";
 
 export default function ChatPage() {
   const [chats, setChats] = useState([]);
@@ -122,26 +123,42 @@ export default function ChatPage() {
             </button>
           </div>
 
-          {chats.map((chat) => (
-            <div
-              key={chat._id}
-              className={`p-3 flex justify-between items-center cursor-pointer hover:bg-gray-200 ${
-                selectedChat?._id === chat._id ? "bg-blue-100" : ""
-              }`}
-              onClick={() => selectChat(chat)}
-            >
-              <span>
-                <span>
-                  {chat.chatName || chat.users.map((u) => u.name).join(", ")}
-                </span>
-              </span>
-              {unreadChats[chat._id] > 0 && (
-                <span className="bg-red-500 text-white text-xs px-2 py-1 rounded-full">
-                  {unreadChats[chat._id]}
-                </span>
-              )}
-            </div>
-          ))}
+          {chats.map((chat) => {
+            const displayName =
+              chat.chatName ||
+              chat.users
+                .map((u) => (u._id === user.id ? `${u.name} (you)` : u.name))
+                .join(", ");
+
+            const firstLetter = displayName.charAt(0).toUpperCase();
+
+            return (
+              <div
+                key={chat._id}
+                className={`p-3 flex justify-between items-center cursor-pointer hover:bg-gray-200 ${
+                  selectedChat?._id === chat._id ? "bg-blue-100" : ""
+                }`}
+                onClick={() => selectChat(chat)}
+              >
+                {/* Left: Avatar + Name */}
+                <div className="flex items-center space-x-3">
+                  <div className="w-10 h-10 rounded-full border-2 border-blue-400 flex items-center justify-center text-blue-600 font-semibold text-lg bg-blue-50">
+                    {firstLetter}
+                  </div>
+                  <span className="font-medium text-gray-800 truncate max-w-[160px]">
+                    {displayName}
+                  </span>
+                </div>
+
+                {/* Right: Unread badge */}
+                {unreadChats[chat._id] > 0 && (
+                  <span className="bg-red-500 text-white text-xs px-2 py-1 rounded-full">
+                    {unreadChats[chat._id]}
+                  </span>
+                )}
+              </div>
+            );
+          })}
 
           {/* Search User Modal */}
           {showUserSearch && (
@@ -193,18 +210,58 @@ export default function ChatPage() {
             <>
               {/* Message List */}
               <div className="flex-1 overflow-y-auto p-4 flex flex-col space-y-2">
-                {messages.map((m) => (
-                  <div
-                    key={m._id}
-                    className={`p-2 rounded-xl max-w-xs break-words ${
-                      m.sender._id === user.id
-                        ? "bg-blue-500 text-white self-end"
-                        : "bg-gray-200 text-black self-start"
-                    }`}
-                  >
-                    {m.content}
-                  </div>
-                ))}
+                {(() => {
+                  let lastDate = null;
+
+                  return messages.map((m, i) => {
+                    const messageDate = formatDate(m.createdAt);
+                    const showDateHeader = messageDate !== lastDate;
+                    lastDate = messageDate;
+
+                    return (
+                      <div key={m._id}>
+                        {/* Date Separator */}
+                        {showDateHeader && (
+                          <div className="text-center my-3">
+                            <span className="bg-gray-300 text-gray-800 text-xs px-3 py-1 rounded-full">
+                              {messageDate}
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Message wrapper */}
+                        <div
+                          key={m._id}
+                          className={`flex mb-3 ${
+                            m.sender._id === user.id
+                              ? "justify-end"
+                              : "justify-start"
+                          }`}
+                        >
+                          {/* Message bubble */}
+                          <div
+                            className={`flex flex-col bg-opacity-80 rounded-2xl px-3 py-2 max-w-[75%] w-fit ${
+                              m.sender._id === user.id
+                                ? "bg-green-200 text-black border rounded-br-none"
+                                : "bg-white text-black border rounded-bl-none"
+                            }`}
+                          >
+                            {/* Message text */}
+                            <div className="text-sm break-words">
+                              {m.content}
+                            </div>
+
+                            {/* Timestamp — stays inside bubble, bottom-right */}
+                            <div className="text-[10px] text-gray-600 text-right mt-1">
+                              {formatTime(m.createdAt)}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  });
+                })()}
+
                 <div ref={messagesEndRef} />
               </div>
 
