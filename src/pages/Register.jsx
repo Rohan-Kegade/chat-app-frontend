@@ -29,7 +29,7 @@ export default function Register() {
       localStorage.setItem("token", data.token);
       localStorage.setItem("user", JSON.stringify(data.user));
 
-      navigate("/chats");
+      navigate("/login");
     } catch (err) {
       console.error(err);
       alert(err.response?.data?.message || "Registration failed");

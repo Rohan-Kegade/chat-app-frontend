@@ -8,20 +8,23 @@ export default function ChatPage() {
   const [selectedChat, setSelectedChat] = useState(null);
   const [newMessage, setNewMessage] = useState("");
   const [unreadChats, setUnreadChats] = useState({});
+  const [showUserSearch, setShowUserSearch] = useState(false);
+  const [searchResults, setSearchResults] = useState([]);
+  const [searchTerm, setSearchTerm] = useState("");
   const messagesEndRef = useRef(null);
   const user = JSON.parse(localStorage.getItem("user"));
 
-  // Scroll to bottom whenever messages change
+  // Auto-scroll when messages change
   useEffect(() => {
     if (messagesEndRef.current) {
       messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
     }
   }, [messages]);
 
-  // Initial setup
+  // Setup socket connection + load chats
   useEffect(() => {
     socket.emit("setup", user);
-    socket.on("connected", () => console.log("Socket connected"));
+    socket.on("connected", () => console.log("✅ Socket connected"));
     fetchChats();
 
     return () => {
@@ -29,29 +32,25 @@ export default function ChatPage() {
     };
   }, []);
 
-  // Fetch all chats for the user
+  // Fetch all chats
   const fetchChats = async () => {
     const { data } = await API.get("/api/chat");
     setChats(data.data);
-
-    // Join all chats so the server can emit messages directly
-    data.data.forEach((chat) => {
-      socket.emit("join chat", chat._id);
-    });
+    data.data.forEach((chat) => socket.emit("join chat", chat._id));
   };
 
-  // Select a chat and load messages
+  // Select chat
   const selectChat = async (chat) => {
     setSelectedChat(chat);
-    setUnreadChats((prev) => ({ ...prev, [chat._id]: 0 })); // reset unread
+    setUnreadChats((prev) => ({ ...prev, [chat._id]: 0 }));
     const { data } = await API.get(`/api/messages/${chat._id}`);
     setMessages(data.data);
     socket.emit("join chat", chat._id);
   };
 
-  // Send a new message
+  // Send message
   const sendMessage = async () => {
-    if (!newMessage.trim()) return;
+    if (!newMessage.trim() || !selectedChat) return;
     const { data } = await API.post("/api/messages", {
       content: newMessage,
       chatId: selectedChat._id,
@@ -67,10 +66,8 @@ export default function ChatPage() {
   useEffect(() => {
     socket.on("message received", (msg) => {
       if (msg.chat._id === selectedChat?._id) {
-        // currently open chat → append message
         setMessages((prev) => [...prev, msg]);
       } else {
-        // other chat → increment unread count
         setUnreadChats((prev) => ({
           ...prev,
           [msg.chat._id]: (prev[msg.chat._id] || 0) + 1,
@@ -81,11 +78,46 @@ export default function ChatPage() {
     return () => socket.off("message received");
   }, [selectedChat]);
 
+  // Search users
+  const handleUserSearch = async (term) => {
+    setSearchTerm(term);
+    if (!term.trim()) {
+      setSearchResults([]);
+      return;
+    }
+    const { data } = await API.get(`/api/users?search=${term}`);
+    setSearchResults(data.data);
+  };
+
+  // Access or create chat
+  const handleAccessChat = async (userId) => {
+    const { data } = await API.post("/api/chat", { userId });
+    const newChat = data.data;
+
+    // Avoid duplicates
+    setChats((prev) => {
+      const exists = prev.some((chat) => chat._id === newChat._id);
+      return exists ? prev : [newChat, ...prev];
+    });
+
+    setShowUserSearch(false);
+    selectChat(newChat);
+  };
+
   return (
-    <div className="flex h-screen bg-gray-100">
+    <div className="flex h-screen bg-gray-100 relative">
       {/* Chat List */}
-      <div className="w-1/3 border-r bg-white">
-        <h2 className="text-xl font-bold p-4 border-b">Chats</h2>
+      <div className="w-1/3 border-r bg-white relative">
+        <div className="flex justify-between items-center p-4 border-b">
+          <h2 className="text-xl font-bold">Chats</h2>
+          <button
+            className="bg-blue-500 text-white px-3 py-1 rounded text-sm"
+            onClick={() => setShowUserSearch(!showUserSearch)}
+          >
+            + New
+          </button>
+        </div>
+
         {chats.map((chat) => (
           <div
             key={chat._id}
@@ -94,9 +126,11 @@ export default function ChatPage() {
             }`}
             onClick={() => selectChat(chat)}
           >
-            <span>{chat.chatName || chat.users.map((u) => u.name).join(", ")}</span>
-
-            {/* Unread badge */}
+            <span>
+              <span>
+                {chat.chatName || chat.users.map((u) => u.name).join(", ")}
+              </span>
+            </span>
             {unreadChats[chat._id] > 0 && (
               <span className="bg-red-500 text-white text-xs px-2 py-1 rounded-full">
                 {unreadChats[chat._id]}
@@ -104,6 +138,50 @@ export default function ChatPage() {
             )}
           </div>
         ))}
+
+        {/* Search User Modal */}
+        {showUserSearch && (
+          <div className="absolute inset-0 bg-white p-4 z-10 shadow-lg flex flex-col">
+            <div className="flex mb-2">
+              <input
+                className="flex-1 border p-2 rounded"
+                placeholder="Search users..."
+                value={searchTerm}
+                onChange={(e) => handleUserSearch(e.target.value)}
+              />
+              <button
+                className="ml-2 bg-gray-300 px-3 rounded"
+                onClick={() => setShowUserSearch(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto">
+              {searchResults.length > 0 ? (
+                searchResults.map((u) => (
+                  <div
+                    key={u._id}
+                    className="p-2 hover:bg-gray-100 cursor-pointer rounded"
+                    onClick={() => handleAccessChat(u._id)}
+                  >
+                    {u.name}{" "}
+                    {u._id === user.id && (
+                      <span className="text-sm text-gray-500">(you)</span>
+                    )}
+                    <div className="text-xs text-gray-500">{u.email}</div>
+                  </div>
+                ))
+              ) : (
+                <p className="text-gray-500 text-sm mt-4 text-center">
+                  {searchTerm
+                    ? "No users found"
+                    : "Search for users to start chat"}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Messages Section */}
@@ -124,17 +202,17 @@ export default function ChatPage() {
                   {m.content}
                 </div>
               ))}
-              <div ref={messagesEndRef} /> {/* auto-scroll anchor */}
+              <div ref={messagesEndRef} />
             </div>
 
-            {/* Input Bar */}
+            {/* Input */}
             <div className="p-3 border-t flex">
               <input
                 className="flex-1 border p-2 rounded"
                 value={newMessage}
                 onChange={(e) => setNewMessage(e.target.value)}
                 placeholder="Type a message..."
-                onKeyDown={(e) => e.key === "Enter" && sendMessage()} // send on Enter
+                onKeyDown={(e) => e.key === "Enter" && sendMessage()}
               />
               <button
                 className="ml-2 bg-blue-500 text-white px-4 py-2 rounded"
