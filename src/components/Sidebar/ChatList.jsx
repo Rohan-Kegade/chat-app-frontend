@@ -1,4 +1,10 @@
-export default function ChatList({ chats, selectedChat, onSelectChat, unreadChats, user }) {
+export default function ChatList({
+  chats,
+  selectedChat,
+  onSelectChat,
+  unreadChats,
+  user,
+}) {
   return (
     <div className="flex flex-col">
       {chats.length > 0 ? (
@@ -24,9 +30,11 @@ export default function ChatList({ chats, selectedChat, onSelectChat, unreadChat
                   {firstLetter}
                 </div>
                 <div>
-                  <div className="font-medium text-sm text-gray-200 truncate w-[160px]">{name}</div>
+                  <div className="font-medium text-sm text-gray-200 truncate w-[160px]">
+                    {name}
+                  </div>
                   <div className="text-xs text-gray-400 truncate w-[160px]">
-                    {chat.latestMessage?.content || "No messages yet"}
+                    {chat.latestMessage?.content || ""}
                   </div>
                 </div>
               </div>
@@ -40,7 +48,9 @@ export default function ChatList({ chats, selectedChat, onSelectChat, unreadChat
           );
         })
       ) : (
-        <p className="text-center text-gray-500 py-4 text-sm">No chats available</p>
+        <p className="text-center text-gray-500 py-4 text-sm">
+          No chats available
+        </p>
       )}
     </div>
   );

@@ -8,6 +8,8 @@ import ChatHeader from "../components/ChatArea/ChatHeader";
 import MessageList from "../components/ChatArea/MessageList";
 import MessageInput from "../components/ChatArea/MessageInput";
 import EmptyState from "../components/EmptyState";
+import LeftSidebar from "../components/Sidebar/LeftSidebar";
+import ProfileView from "../components/ProfileView";
 
 export default function ChatPage() {
   const [chats, setChats] = useState([]);
@@ -17,11 +19,49 @@ export default function ChatPage() {
   const [unreadChats, setUnreadChats] = useState({});
   const [searchTerm, setSearchTerm] = useState("");
   const [searchResults, setSearchResults] = useState([]);
+  const [showProfile, setShowProfile] = useState(false);
+  const [onlineUsers, setOnlineUsers] = useState(new Set());
 
   const user = JSON.parse(localStorage.getItem("user"));
 
+  const initials =
+    user?.name
+      ?.split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase() || "?";
+
+  // ✅ Socket setup — run ONCE
   useEffect(() => {
+    if (!user) return;
+
     socket.emit("setup", user);
+
+    socket.on("online users", (userIds) => {
+      setOnlineUsers(new Set(userIds));
+    });
+
+    socket.on("user online", (userId) => {
+      setOnlineUsers((prev) => new Set([...prev, userId]));
+    });
+
+    socket.on("user offline", (userId) => {
+      setOnlineUsers((prev) => {
+        const updated = new Set(prev);
+        updated.delete(userId);
+        return updated;
+      });
+    });
+
+    return () => {
+      socket.off("online users");
+      socket.off("user online");
+      socket.off("user offline");
+    };
+  }, []);
+
+  // ✅ Messages + Chats
+  useEffect(() => {
     fetchChats();
 
     socket.on("message received", (msg) => {
@@ -38,69 +78,107 @@ export default function ChatPage() {
     return () => socket.off("message received");
   }, [selectedChat]);
 
+  // ✅ Fetch chats
   const fetchChats = async () => {
-    const { data } = await API.get("/api/chat");
-    setChats(data.data);
-    data.data.forEach((chat) => socket.emit("join chat", chat._id));
+    try {
+      const { data } = await API.get("/api/chat");
+      setChats(data.data);
+      data.data.forEach((chat) => socket.emit("join chat", chat._id));
+    } catch (error) {
+      console.error("Failed to fetch chats:", error);
+    }
   };
 
+  // ✅ Select a chat
   const selectChat = async (chat) => {
-    setSelectedChat(chat);
-    setUnreadChats((prev) => ({ ...prev, [chat._id]: 0 }));
-    const { data } = await API.get(`/api/messages/${chat._id}`);
-    setMessages(data.data);
-    setSearchTerm(""); // clear search when entering a chat
+    try {
+      setSelectedChat(chat);
+      setUnreadChats((prev) => ({ ...prev, [chat._id]: 0 }));
+      const { data } = await API.get(`/api/messages/${chat._id}`);
+      setMessages(data.data);
+      setSearchTerm("");
+    } catch (error) {
+      console.error("Failed to load messages:", error);
+    }
   };
 
+  // ✅ Send a message
   const sendMessage = async () => {
     if (!newMessage.trim() || !selectedChat) return;
-    const { data } = await API.post("/api/messages", {
-      content: newMessage,
-      chatId: selectedChat._id,
-    });
-    socket.emit("new message", data.data);
-    setMessages((prev) => [...prev, data.data]);
-    setNewMessage("");
+    try {
+      const { data } = await API.post("/api/messages", {
+        content: newMessage,
+        chatId: selectedChat._id,
+      });
+      socket.emit("new message", data.data);
+      setMessages((prev) => [...prev, data.data]);
+      setNewMessage("");
+    } catch (error) {
+      console.error("Failed to send message:", error);
+    }
   };
 
+  // ✅ Delete chat
   const handleDeleteChat = async () => {
     if (!selectedChat) return;
-    await API.delete(`/api/chat/${selectedChat._id}`);
-    setChats((prev) => prev.filter((c) => c._id !== selectedChat._id));
-    setSelectedChat(null);
-    setMessages([]);
+    try {
+      await API.delete(`/api/chat/${selectedChat._id}`);
+      setChats((prev) => prev.filter((c) => c._id !== selectedChat._id));
+      setSelectedChat(null);
+      setMessages([]);
+    } catch (error) {
+      console.error("Failed to delete chat:", error);
+    }
   };
 
+  // ✅ Search user
   const handleSearchChange = async (term) => {
     setSearchTerm(term);
     if (!term.trim()) {
       setSearchResults([]);
       return;
     }
-    const { data } = await API.get(`/api/users?search=${term}`);
-    setSearchResults(data.data);
+    try {
+      const { data } = await API.get(`/api/users?search=${term}`);
+      setSearchResults(data.data);
+    } catch (error) {
+      console.error("Search failed:", error);
+    }
   };
 
+  // ✅ Create or access a chat
   const handleAccessChat = async (userId) => {
-    const { data } = await API.post("/api/chat", { userId });
-    setChats((prev) => {
-      const exists = prev.find((c) => c._id === data.data._id);
-      if (exists) return prev;
-      return [data.data, ...prev];
-    });
-    setSearchTerm("");
-    setSearchResults([]);
+    try {
+      const { data } = await API.post("/api/chat", { userId });
+      setChats((prev) => {
+        const exists = prev.find((c) => c._id === data.data._id);
+        if (exists) return prev;
+        return [data.data, ...prev];
+      });
+      setSearchTerm("");
+      setSearchResults([]);
+    } catch (error) {
+      console.error("Failed to access chat:", error);
+    }
   };
 
+  // ✅ Logout
   const handleLogout = () => {
     localStorage.clear();
     window.location.href = "/login";
   };
 
+  // ✅ Profile toggle
+  const handleProfileClick = () => setShowProfile(true);
+  const handleCloseProfile = () => setShowProfile(false);
+
   return (
-    <div className="flex h-screen bg-[#10171D] text-white relative">
-      {/* Sidebar */}
-      <div className="w-[30%] flex flex-col border-r border-[#243340] bg-[#0D141A]">
+    <div className="flex h-screen bg-[#10171D] text-white relative overflow-hidden">
+      {/* Left Sidebar */}
+      <LeftSidebar onProfileClick={handleProfileClick} initials={initials} />
+
+      {/* Main Sidebar */}
+      <div className="w-[30%] flex flex-col border-r border-[#243340] bg-[#0D141A] relative">
         <SidebarHeader onLogout={handleLogout} />
         <ChatSearch
           searchTerm={searchTerm}
@@ -128,6 +206,7 @@ export default function ChatPage() {
               chat={selectedChat}
               user={user}
               onDeleteChat={handleDeleteChat}
+              onlineUsers={onlineUsers}
             />
             <MessageList messages={messages} user={user} />
             <MessageInput
@@ -140,6 +219,21 @@ export default function ChatPage() {
           <EmptyState />
         )}
       </div>
+
+      {/* Profile Overlay */}
+      {showProfile && (
+        <div
+          className={`absolute top-0 left-[4rem] h-full w-[30%] bg-[#1E2A32] transition-transform duration-300 transform ${
+            showProfile ? "translate-x-0" : "-translate-x-full"
+          }`}
+        >
+          <ProfileView
+            user={user}
+            initials={initials}
+            onClose={handleCloseProfile}
+          />
+        </div>
+      )}
     </div>
   );
 }
