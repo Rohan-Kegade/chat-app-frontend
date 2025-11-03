@@ -5,16 +5,20 @@ export default function ChatList({
   unreadChats,
   user,
 }) {
+  const getChatName = (chat) => {
+    // Group chat
+    if (chat.isGroupChat && chat.chatName) return chat.chatName;
+
+    // 1-on-1 chat
+    const otherUser = chat.users?.find((u) => u._id !== (user._id || user.id));
+    return otherUser?.name || "Unknown User";
+  };
+
   return (
     <div className="flex flex-col">
       {chats.length > 0 ? (
         chats.map((chat) => {
-          const name =
-            chat.chatName ||
-            chat.users
-              .filter((u) => u._id !== user.id)
-              .map((u) => u.name)
-              .join(", ");
+          const name = getChatName(chat);
           const firstLetter = name.charAt(0).toUpperCase();
 
           return (
