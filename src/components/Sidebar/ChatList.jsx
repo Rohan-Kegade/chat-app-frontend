@@ -4,7 +4,11 @@ export default function ChatList({
   onSelectChat,
   unreadChats,
   user,
+  deletedChats = new Set(),
 }) {
+  // Filter out deleted chats
+  const visibleChats = chats.filter((chat) => !deletedChats.has(chat._id));
+
   const getChatName = (chat) => {
     // Group chat
     if (chat.isGroupChat && chat.chatName) return chat.chatName;
@@ -16,8 +20,8 @@ export default function ChatList({
 
   return (
     <div className="flex flex-col">
-      {chats.length > 0 ? (
-        chats.map((chat) => {
+      {visibleChats.length > 0 ? (
+        visibleChats.map((chat) => {
           const name = getChatName(chat);
           const firstLetter = name.charAt(0).toUpperCase();
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { socket } from "../socket";
 import API from "../api/axiosConfig";
+
 import SidebarHeader from "../components/Sidebar/SidebarHeader";
 import ChatSearch from "../components/Sidebar/ChatSearch";
 import ChatList from "../components/Sidebar/ChatList";
@@ -21,6 +22,7 @@ export default function ChatPage() {
   const [searchResults, setSearchResults] = useState([]);
   const [showProfile, setShowProfile] = useState(false);
   const [onlineUsers, setOnlineUsers] = useState(new Set());
+  const [deletedChats, setDeletedChats] = useState(new Set()); // 
 
   const user = JSON.parse(localStorage.getItem("user"));
 
@@ -31,7 +33,7 @@ export default function ChatPage() {
       .join("")
       .toUpperCase() || "?";
 
-  // ✅ Socket setup — run ONCE
+  // Socket setup — run ONCE
   useEffect(() => {
     if (!user) return;
 
@@ -60,11 +62,43 @@ export default function ChatPage() {
     };
   }, [user]);
 
-  // ✅ Messages + Chats
+  // Fetch chats
+  const fetchChats = async () => {
+    try {
+      const { data } = await API.get("/api/chat");
+      // Filter out locally deleted chats
+      const filtered = data.data.filter((c) => !deletedChats.has(c._id));
+      setChats(filtered);
+
+      // Auto-join chat rooms
+      filtered.forEach((chat) => {
+        socket.emit("join chat", chat._id);
+      });
+    } catch (error) {
+      console.error("Failed to fetch chats:", error);
+    }
+  };
+
+  // Setup socket message listener + initial chat fetch
   useEffect(() => {
     fetchChats();
 
     socket.on("message received", (msg) => {
+      // If the chat was deleted locally, bring it back
+      setDeletedChats((prev) => {
+        const updated = new Set(prev);
+        updated.delete(msg.chat._id);
+        return updated;
+      });
+
+      setChats((prevChats) => {
+        const exists = prevChats.find((c) => c._id === msg.chat._id);
+        if (!exists) {
+          return [msg.chat, ...prevChats];
+        }
+        return prevChats;
+      });
+
       if (msg.chat._id === selectedChat?._id) {
         setMessages((prev) => [...prev, msg]);
       } else {
@@ -78,22 +112,7 @@ export default function ChatPage() {
     return () => socket.off("message received");
   }, [selectedChat]);
 
-  // ✅ Fetch chats
-  const fetchChats = async () => {
-    try {
-      const { data } = await API.get("/api/chat");
-      setChats(data.data);
-
-      // Auto-join chat rooms
-      data.data.forEach((chat) => {
-        socket.emit("join chat", chat._id);
-      });
-    } catch (error) {
-      console.error("Failed to fetch chats:", error);
-    }
-  };
-
-  // ✅ Select a chat
+  // Select a chat
   const selectChat = async (chat) => {
     try {
       setSelectedChat(chat);
@@ -106,7 +125,7 @@ export default function ChatPage() {
     }
   };
 
-  // ✅ Send a message
+  // Send message
   const sendMessage = async () => {
     if (!newMessage.trim() || !selectedChat) return;
     try {
@@ -122,14 +141,16 @@ export default function ChatPage() {
     }
   };
 
-  // Delete chat (per-user deletion)
+  // Delete chat (local + backend)
   const handleDeleteChat = async () => {
     if (!selectedChat) return;
-    try {
-      await API.delete(`/api/chat/${selectedChat._id}`);
 
-      // Re-fetch updated chat list (since only deleted for this user)
-      await fetchChats();
+    try {
+      // Optimistically remove chat from local list
+      setChats((prev) => prev.filter((c) => c._id !== selectedChat._id));
+      setDeletedChats((prev) => new Set([...prev, selectedChat._id]));
+
+      await API.delete(`/api/chat/${selectedChat._id}`);
 
       setSelectedChat(null);
       setMessages([]);
@@ -153,15 +174,23 @@ export default function ChatPage() {
     }
   };
 
-  // Create or access a chat
+  // Access (or create) chat
   const handleAccessChat = async (userId) => {
     try {
       const { data } = await API.post("/api/chat", { userId });
+
+      setDeletedChats((prev) => {
+        const updated = new Set(prev);
+        updated.delete(data.data._id);
+        return updated;
+      });
+
       setChats((prev) => {
         const exists = prev.find((c) => c._id === data.data._id);
         if (exists) return prev;
         return [data.data, ...prev];
       });
+
       setSearchTerm("");
       setSearchResults([]);
     } catch (error) {
@@ -201,6 +230,7 @@ export default function ChatPage() {
             onSelectChat={selectChat}
             unreadChats={unreadChats}
             user={user}
+            deletedChats={deletedChats}
           />
         )}
       </div>
