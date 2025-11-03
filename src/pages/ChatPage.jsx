@@ -22,7 +22,7 @@ export default function ChatPage() {
   const [searchResults, setSearchResults] = useState([]);
   const [showProfile, setShowProfile] = useState(false);
   const [onlineUsers, setOnlineUsers] = useState(new Set());
-  const [deletedChats, setDeletedChats] = useState(new Set()); // 
+  const [deletedChats, setDeletedChats] = useState(new Set()); //
 
   const user = JSON.parse(localStorage.getItem("user"));
 
@@ -84,29 +84,37 @@ export default function ChatPage() {
     fetchChats();
 
     socket.on("message received", (msg) => {
-      // If the chat was deleted locally, bring it back
-      setDeletedChats((prev) => {
-        const updated = new Set(prev);
-        updated.delete(msg.chat._id);
-        return updated;
-      });
-
-      setChats((prevChats) => {
-        const exists = prevChats.find((c) => c._id === msg.chat._id);
-        if (!exists) {
-          return [msg.chat, ...prevChats];
-        }
-        return prevChats;
-      });
-
-      if (msg.chat._id === selectedChat?._id) {
-        setMessages((prev) => [...prev, msg]);
-      } else {
+      // 1️Update unread counters if not active chat
+      if (msg.chat._id !== selectedChat?._id) {
         setUnreadChats((prev) => ({
           ...prev,
           [msg.chat._id]: (prev[msg.chat._id] || 0) + 1,
         }));
+      } else {
+        // If active chat, append message
+        setMessages((prev) => [...prev, msg]);
       }
+
+      // Update latestMessage and reorder chat list
+      setChats((prevChats) => {
+        // Find the chat we’re updating
+        const existing = prevChats.find((c) => c._id === msg.chat._id);
+
+        if (existing) {
+          // Update its latestMessage
+          const updatedChat = { ...existing, latestMessage: msg };
+
+          // Move it to the top of the list
+          return [
+            updatedChat,
+            ...prevChats.filter((c) => c._id !== msg.chat._id),
+          ];
+        } else {
+          // If chat wasn’t in list (maybe deleted), add it back
+          const newChat = { ...msg.chat, latestMessage: msg };
+          return [newChat, ...prevChats];
+        }
+      });
     });
 
     return () => socket.off("message received");
@@ -136,6 +144,19 @@ export default function ChatPage() {
       socket.emit("new message", data.data);
       setMessages((prev) => [...prev, data.data]);
       setNewMessage("");
+
+      // ✅ Update latest message in sidebar
+      setChats((prevChats) => {
+        const existing = prevChats.find((c) => c._id === selectedChat._id);
+        if (existing) {
+          const updatedChat = { ...existing, latestMessage: data.data };
+          return [
+            updatedChat,
+            ...prevChats.filter((c) => c._id !== selectedChat._id),
+          ];
+        }
+        return prevChats;
+      });
     } catch (error) {
       console.error("Failed to send message:", error);
     }
