@@ -58,7 +58,7 @@ export default function ChatPage() {
       socket.off("user online");
       socket.off("user offline");
     };
-  }, []);
+  }, [user]);
 
   // ✅ Messages + Chats
   useEffect(() => {
@@ -83,7 +83,11 @@ export default function ChatPage() {
     try {
       const { data } = await API.get("/api/chat");
       setChats(data.data);
-      data.data.forEach((chat) => socket.emit("join chat", chat._id));
+
+      // Auto-join chat rooms
+      data.data.forEach((chat) => {
+        socket.emit("join chat", chat._id);
+      });
     } catch (error) {
       console.error("Failed to fetch chats:", error);
     }
@@ -118,12 +122,15 @@ export default function ChatPage() {
     }
   };
 
-  // ✅ Delete chat
+  // Delete chat (per-user deletion)
   const handleDeleteChat = async () => {
     if (!selectedChat) return;
     try {
       await API.delete(`/api/chat/${selectedChat._id}`);
-      setChats((prev) => prev.filter((c) => c._id !== selectedChat._id));
+
+      // Re-fetch updated chat list (since only deleted for this user)
+      await fetchChats();
+
       setSelectedChat(null);
       setMessages([]);
     } catch (error) {
@@ -131,7 +138,7 @@ export default function ChatPage() {
     }
   };
 
-  // ✅ Search user
+  // Search user
   const handleSearchChange = async (term) => {
     setSearchTerm(term);
     if (!term.trim()) {
@@ -146,7 +153,7 @@ export default function ChatPage() {
     }
   };
 
-  // ✅ Create or access a chat
+  // Create or access a chat
   const handleAccessChat = async (userId) => {
     try {
       const { data } = await API.post("/api/chat", { userId });
@@ -162,13 +169,13 @@ export default function ChatPage() {
     }
   };
 
-  // ✅ Logout
+  // Logout
   const handleLogout = () => {
     localStorage.clear();
     window.location.href = "/login";
   };
 
-  // ✅ Profile toggle
+  // Profile toggle
   const handleProfileClick = () => setShowProfile(true);
   const handleCloseProfile = () => setShowProfile(false);
 
