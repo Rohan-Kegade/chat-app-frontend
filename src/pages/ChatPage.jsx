@@ -60,7 +60,7 @@ export default function ChatPage() {
       socket.off("user online");
       socket.off("user offline");
     };
-  }, [user]);
+  }, []);
 
   // Fetch chats
   const fetchChats = async () => {
