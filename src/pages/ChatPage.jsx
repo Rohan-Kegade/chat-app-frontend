@@ -84,33 +84,33 @@ export default function ChatPage() {
     fetchChats();
 
     socket.on("message received", (msg) => {
-      // 1️Update unread counters if not active chat
-      if (msg.chat._id !== selectedChat?._id) {
+      const chatId = msg.chat._id;
+
+      //  Unmark chat as deleted if message comes again
+      setDeletedChats((prev) => {
+        const updated = new Set(prev);
+        updated.delete(chatId);
+        return updated;
+      });
+
+      // Update unread count or messages
+      if (chatId !== selectedChat?._id) {
         setUnreadChats((prev) => ({
           ...prev,
-          [msg.chat._id]: (prev[msg.chat._id] || 0) + 1,
+          [chatId]: (prev[chatId] || 0) + 1,
         }));
       } else {
-        // If active chat, append message
         setMessages((prev) => [...prev, msg]);
       }
 
-      // Update latestMessage and reorder chat list
+      // Update chats list (latest message + reorder)
       setChats((prevChats) => {
-        // Find the chat we’re updating
-        const existing = prevChats.find((c) => c._id === msg.chat._id);
-
+        const existing = prevChats.find((c) => c._id === chatId);
         if (existing) {
-          // Update its latestMessage
           const updatedChat = { ...existing, latestMessage: msg };
-
-          // Move it to the top of the list
-          return [
-            updatedChat,
-            ...prevChats.filter((c) => c._id !== msg.chat._id),
-          ];
+          return [updatedChat, ...prevChats.filter((c) => c._id !== chatId)];
         } else {
-          // If chat wasn’t in list (maybe deleted), add it back
+          // Chat not in list (deleted), re-add it
           const newChat = { ...msg.chat, latestMessage: msg };
           return [newChat, ...prevChats];
         }
