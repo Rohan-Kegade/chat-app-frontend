@@ -243,6 +243,7 @@ export default function ChatPage() {
       const { data } = await API.post("/api/chat", { userId });
       const chat = await enrichChatUsers(data.data);
 
+      // Remove from deletedChats if re-accessed
       setDeletedChats((prev) => {
         const updated = new Set(prev);
         updated.delete(chat._id);
@@ -256,6 +257,9 @@ export default function ChatPage() {
         if (exists) return prev;
         return [chat, ...prev];
       });
+
+      // Automatically open the chat area
+      await selectChat(chat);
 
       setSearchTerm("");
       setSearchResults([]);
