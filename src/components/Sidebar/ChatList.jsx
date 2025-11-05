@@ -42,7 +42,22 @@ export default function ChatList({
                     {name}
                   </div>
                   <div className="text-xs text-gray-400 truncate w-[160px]">
-                    {chat.latestMessage?.content || ""}
+                    {(() => {
+                      const msg = chat.latestMessage;
+                      // If user deleted chat and message existed before deletion, hide it
+                      const deletedInfo = chat.userChatInfo?.find(
+                        (info) => info.user === myId || info.user?._id === myId
+                      );
+                      if (deletedInfo?.deletedAt && msg?.createdAt) {
+                        if (
+                          new Date(msg.createdAt) <=
+                          new Date(deletedInfo.deletedAt)
+                        ) {
+                          return ""; // blank, message before deletion
+                        }
+                      }
+                      return msg?.content || "";
+                    })()}
                   </div>
                 </div>
               </div>
