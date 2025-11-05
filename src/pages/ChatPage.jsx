@@ -197,27 +197,32 @@ export default function ChatPage() {
 
   // Access (or create) chat
   const handleAccessChat = async (userId) => {
-    try {
-      const { data } = await API.post("/api/chat", { userId });
+  try {
+    const { data } = await API.post("/api/chat", { userId });
 
-      setDeletedChats((prev) => {
-        const updated = new Set(prev);
-        updated.delete(data.data._id);
-        return updated;
-      });
+    // Unmark deleted if it was deleted locally
+    setDeletedChats((prev) => {
+      const updated = new Set(prev);
+      updated.delete(data.data._id);
+      return updated;
+    });
 
-      setChats((prev) => {
-        const exists = prev.find((c) => c._id === data.data._id);
-        if (exists) return prev;
-        return [data.data, ...prev];
-      });
+    // Join this chat's room immediately (critical fix)
+    socket.emit("join chat", data.data._id);
 
-      setSearchTerm("");
-      setSearchResults([]);
-    } catch (error) {
-      console.error("Failed to access chat:", error);
-    }
-  };
+    // Add to chat list if not exists
+    setChats((prev) => {
+      const exists = prev.find((c) => c._id === data.data._id);
+      if (exists) return prev;
+      return [data.data, ...prev];
+    });
+
+    setSearchTerm("");
+    setSearchResults([]);
+  } catch (error) {
+    console.error("Failed to access chat:", error);
+  }
+};
 
   // Logout
   const handleLogout = () => {
