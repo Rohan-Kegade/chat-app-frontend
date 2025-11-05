@@ -6,24 +6,24 @@ export default function ChatList({
   user,
   deletedChats = new Set(),
 }) {
-  // Filter out deleted chats
+  const myId = user?._id || user?.id;
+
+  // ✅ filter out locally deleted chats
   const visibleChats = chats.filter((chat) => !deletedChats.has(chat._id));
 
   const getChatName = (chat) => {
-    // Group chat
     if (chat.isGroupChat && chat.chatName) return chat.chatName;
 
-    // 1-on-1 chat
-    const otherUser = chat.users?.find((u) => u._id !== (user._id || user.id));
+    const otherUser = chat.users?.find((u) => u?._id !== myId);
     return otherUser?.name || "Unknown User";
   };
 
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col overflow-y-auto">
       {visibleChats.length > 0 ? (
         visibleChats.map((chat) => {
           const name = getChatName(chat);
-          const firstLetter = name.charAt(0).toUpperCase();
+          const firstLetter = name?.charAt(0)?.toUpperCase() || "?";
 
           return (
             <div
