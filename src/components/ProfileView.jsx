@@ -19,7 +19,7 @@ export default function ProfileView({ user, initials, onClose }) {
       </div>
 
       {/* Optional Additional Details */}
-      <div className="mt-10 border-t border-[#243340] pt-6 text-sm text-gray-400">
+      <div className="mt-10 border-t border-[#243340] p-4 text-sm flex items-center justify-center text-gray-400">
         <p>
           Member since:{" "}
           {user?.createdAt
