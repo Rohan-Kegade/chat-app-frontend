@@ -109,6 +109,20 @@ export default function ChatPage() {
   };
 
   useEffect(() => {
+    socket.on("message deleted for everyone", ({ messageId }) => {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m._id === messageId ? { ...m, isDeletedForEveryone: true } : m
+        )
+      );
+    });
+
+    return () => {
+      socket.off("message deleted for everyone");
+    };
+  }, []);
+
+  useEffect(() => {
     fetchChats();
 
     socket.on("message received", async (msg) => {
@@ -223,6 +237,39 @@ export default function ChatPage() {
     setSearchResults([]);
   };
 
+  const deleteMessageForMe = async (messageId) => {
+    try {
+      await API.delete(`/api/messages/self/${messageId}`);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m._id === messageId
+            ? {
+                ...m,
+                visibility: m.visibility.map((v) =>
+                  v.user === myId ? { ...v, isDeleted: true } : v
+                ),
+              }
+            : m
+        )
+      );
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const deleteMessageForEveryone = async (messageId) => {
+    try {
+      await API.delete(`/api/messages/everyone/${messageId}`);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m._id === messageId ? { ...m, isDeletedForEveryone: true } : m
+        )
+      );
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   // ⭐ NEW — Open YOUR profile from left sidebar
   const openMyProfile = () => {
     setProfileUser(user);
@@ -275,7 +322,13 @@ export default function ChatPage() {
               onlineUsers={onlineUsers}
               onProfileClick={openOtherUserProfile} // ⭐ FIX: pass function
             />
-            <MessageList messages={messages} user={user} />
+            <MessageList
+              messages={messages}
+              user={user}
+              onDeleteMe={deleteMessageForMe}
+              onDeleteEveryone={deleteMessageForEveryone}
+            />
+
             <MessageInput
               newMessage={newMessage}
               setNewMessage={setNewMessage}
