@@ -34,7 +34,8 @@ export default function MessageBubble({
   return (
     <div className={`flex mb-2 ${isOwn ? "justify-end" : "justify-start"}`}>
       <div
-        className={`relative rounded-2xl px-3 py-2 text-sm max-w-[70%] break-words
+        className={`relative rounded-2xl px-3 py-2 text-sm max-w-[70%]
+          whitespace-pre-wrap break-words
           ${
             isOwn
               ? "bg-teal-100 text-gray-900 rounded-br-none"
@@ -66,11 +67,11 @@ export default function MessageBubble({
           </button>
         )}
 
-        {/* Menu Dropdown */}
+        {/* Dropdown Menu */}
         {menuOpen && !showDeletedText && (
           <div
             ref={menuRef}
-            className={`absolute top-6 w-40 bg-white text-black shadow-lg rounded-md border border-gray-200 z-50
+            className={`absolute top-6 w-40 bg-white text-black shadow-lg rounded-md border border-gray-200 z-50 right-0
               ${isOwn ? "right-0" : "left-0"}`}
           >
             {/* Delete for Me */}
@@ -81,7 +82,7 @@ export default function MessageBubble({
               Delete for me
             </button>
 
-            {/* Delete for Everyone — sender only */}
+            {/* Delete for Everyone (only sender can see this) */}
             {isOwn && (
               <button
                 className="block w-full text-left px-4 py-2 text-red-500 hover:bg-red-50"

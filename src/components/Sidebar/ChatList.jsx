@@ -8,26 +8,53 @@ export default function ChatList({
 }) {
   const myId = user?._id || user?.id;
 
-  // Filter out locally deleted chats
+  // Remove local deleted chats
   const visibleChats = chats.filter((chat) => !deletedChats.has(chat._id));
 
-  // Correctly get chat display name (handles self-chat + 1:1 + group)
+  // Get display name
   const getChatName = (chat) => {
     if (chat.isGroupChat && chat.chatName) return chat.chatName;
 
-    // Handle self chat
-    if (chat.users?.length === 1 && chat.users[0]?._id === myId) {
-      return `${chat.users[0]?.name || "You"} (You)`;
+    const users = chat.users || [];
+
+    // Self chat
+    if (users.length === 1 && users[0]?._id === myId) {
+      return `${users[0]?.name || "You"} (You)`;
     }
 
-    // Normal 1-to-1 chat
-    const otherUser = chat.users?.find((u) => u?._id !== myId);
-    return otherUser?.name || chat.chatName || "Unknown User";
+    // Backend duplicated self chat
+    if (
+      users.length === 2 &&
+      users[0]?._id === myId &&
+      users[1]?._id === myId
+    ) {
+      return `${users[0]?.name || "You"} (You)`;
+    }
+
+    const other = users.find((u) => u?._id !== myId);
+    return other?.name || "Unknown User";
   };
 
+  // Last message preview
   const getLatestMessage = (chat) => {
-    // Show latest message if exists, otherwise blank
     return chat.latestMessage?.content || "";
+  };
+
+  // Message time
+  const getTimestamp = (chat) => {
+    const time = chat.latestMessage?.createdAt;
+    if (!time) return "";
+    return new Date(time).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
+
+  // Helper: build correct avatar URL
+  const getAvatarUrl = (avatar) => {
+    if (!avatar) return null;
+    if (avatar.startsWith("http")) return avatar;
+    return `${import.meta.env.VITE_BACKEND_URL}${avatar}`;
   };
 
   return (
@@ -35,35 +62,66 @@ export default function ChatList({
       {visibleChats.length > 0 ? (
         visibleChats.map((chat) => {
           const name = getChatName(chat);
-          const firstLetter = name?.charAt(0)?.toUpperCase() || "?";
+          const avatarLetter = name.charAt(0).toUpperCase();
+
+          // Determine avatar
+          let avatarSrc = null;
+
+          if (chat.isGroupChat) {
+            avatarSrc = getAvatarUrl(chat.groupAvatar);
+          } else {
+            const users = chat.users || [];
+            const otherUser = users.find((u) => u?._id !== myId) || users[0];
+            avatarSrc = getAvatarUrl(otherUser?.avatar);
+          }
 
           return (
             <div
               key={chat._id}
-              className={`p-3 flex items-center justify-between cursor-pointer hover:bg-[#1E2A33] ${
+              onClick={() => onSelectChat(chat)}
+              className={`p-3 flex items-center justify-between cursor-pointer hover:bg-[#1E2A33] transition ${
                 selectedChat?._id === chat._id ? "bg-[#22303C]" : ""
               }`}
-              onClick={() => onSelectChat(chat)}
             >
+              {/* LEFT SIDE: avatar + name + message */}
               <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 bg-[#2A3942] rounded-full flex items-center justify-center text-white font-semibold">
-                  {firstLetter}
+                {/* Avatar */}
+                <div className="w-10 h-10 rounded-full overflow-hidden bg-[#2A3942] flex items-center justify-center text-white font-semibold">
+                  {avatarSrc ? (
+                    <img
+                      src={avatarSrc}
+                      alt="Avatar"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    avatarLetter
+                  )}
                 </div>
-                <div>
-                  <div className="font-medium text-sm text-gray-200 truncate w-[160px]">
+
+                {/* Text content */}
+                <div className="flex flex-col">
+                  <span className="font-medium text-sm text-gray-200 truncate w-40">
                     {name}
-                  </div>
-                  <div className="text-xs text-gray-400 truncate w-[160px]">
+                  </span>
+                  <span className="text-xs text-gray-400 truncate w-40">
                     {getLatestMessage(chat)}
-                  </div>
+                  </span>
                 </div>
               </div>
 
-              {unreadChats[chat._id] > 0 && (
-                <div className="bg-teal-500 text-white text-xs px-2 py-1 rounded-full">
-                  {unreadChats[chat._id]}
-                </div>
-              )}
+              {/* RIGHT SIDE: time + unread badge */}
+              <div className="flex flex-col items-end space-y-1">
+                <span className="text-[10px] text-gray-500">
+                  {getTimestamp(chat)}
+                </span>
+
+                {/* Unread badge */}
+                {unreadChats[chat._id] > 0 && (
+                  <div className="bg-teal-500 text-white text-xs px-2 py-[2px] rounded-full">
+                    {unreadChats[chat._id]}
+                  </div>
+                )}
+              </div>
             </div>
           );
         })
