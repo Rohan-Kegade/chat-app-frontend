@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import DropdownMenu from "../DropdownMenu";
+import { ArrowLeft } from "lucide-react";
 
 export default function ChatHeader({
   chat,
@@ -7,6 +8,7 @@ export default function ChatHeader({
   onDeleteChat,
   onlineUsers,
   onProfileClick,
+  onBack,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
@@ -24,67 +26,49 @@ export default function ChatHeader({
   const myId = user?._id || user?.id;
   const users = chat?.users || [];
 
-  // ----------------------------
-  //  1️⃣ Determine other user safely
-  // ----------------------------
-  let otherUser = users.find((u) => u?._id !== myId);
+  let otherUser = users.find((u) => u?._id !== myId) || users[0];
 
-  // CASE A: Self-chat (only 1 user)
-  if (!otherUser && users.length === 1) {
-    otherUser = users[0];
-  }
-
-  // CASE B: Backend duplicated user in chat.users
-  if (
-    !otherUser &&
-    users.length === 2 &&
-    users[0]?._id === myId &&
-    users[1]?._id === myId
-  ) {
-    otherUser = users[0];
-  }
-
-  // ----------------------------
-  //  2️⃣ Determine online status
-  // ----------------------------
   const isOnline =
     !chat.isGroupChat && otherUser ? onlineUsers?.has(otherUser._id) : false;
 
-  // ----------------------------
-  //  3️⃣ Safe avatar initial
-  // ----------------------------
   const profileInitial = chat.isGroupChat
     ? chat.chatName?.[0]
     : otherUser?.name?.[0] || "?";
 
+  const getAvatar = () => {
+    if (!chat.isGroupChat && otherUser?.avatar) {
+      return otherUser.avatar.startsWith("http")
+        ? otherUser.avatar
+        : `${import.meta.env.VITE_BACKEND_URL}${otherUser.avatar}`;
+    }
+
+    if (chat.isGroupChat && chat.groupAvatar) {
+      return chat.groupAvatar.startsWith("http")
+        ? chat.groupAvatar
+        : `${import.meta.env.VITE_BACKEND_URL}${chat.groupAvatar}`;
+    }
+
+    return null;
+  };
+
   return (
     <div className="flex justify-between items-center bg-[#18232E] px-4 py-3 border-b border-[#2a3942] text-white">
-      {/* LEFT SIDE — Avatar + name */}
       <div className="flex items-center space-x-3">
-        {/* Avatar */}
-        {/* Avatar */}
+        <button
+          onClick={onBack}
+          className="lg:hidden block p-2 rounded hover:bg-[#243340]"
+        >
+          <ArrowLeft size={22} />
+        </button>
+
         <button
           onClick={() => onProfileClick(otherUser || user)}
           className="w-10 h-10 rounded-full overflow-hidden bg-[#32414E] flex items-center justify-center text-gray-200 hover:opacity-80 transition"
         >
-          {!chat.isGroupChat && otherUser?.avatar ? (
+          {getAvatar() ? (
             <img
-              src={
-                otherUser.avatar.startsWith("http")
-                  ? otherUser.avatar
-                  : `${import.meta.env.VITE_BACKEND_URL}${otherUser.avatar}`
-              }
+              src={getAvatar()}
               alt="Avatar"
-              className="w-full h-full object-cover"
-            />
-          ) : chat.isGroupChat && chat.groupAvatar ? (
-            <img
-              src={
-                chat.groupAvatar.startsWith("http")
-                  ? chat.groupAvatar
-                  : `${import.meta.env.VITE_BACKEND_URL}${chat.groupAvatar}`
-              }
-              alt="Group Avatar"
               className="w-full h-full object-cover"
             />
           ) : (
@@ -92,15 +76,11 @@ export default function ChatHeader({
           )}
         </button>
 
-        {/* Name + Online Status */}
-        <div>
+        <div className="flex flex-col">
           <h2 className="font-medium">
-            {chat.isGroupChat
-              ? chat.chatName
-              : otherUser?.name || "Unknown User"}
+            {chat.isGroupChat ? chat.chatName : otherUser?.name || "Unknown User"}
           </h2>
 
-          {/* Online Status for 1-on-1 chat only */}
           {!chat.isGroupChat && otherUser && (
             <p className="text-xs text-gray-400 flex items-center gap-1">
               <span
@@ -114,8 +94,7 @@ export default function ChatHeader({
         </div>
       </div>
 
-      {/* RIGHT SIDE — Menu */}
-      <div className="relative z-[999]" ref={menuRef}>
+      <div className="relative hidden lg:block z-[999]" ref={menuRef}>
         <button
           onClick={() => setMenuOpen((prev) => !prev)}
           className="text-gray-300 hover:text-white text-xl"
