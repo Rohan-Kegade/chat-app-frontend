@@ -53,12 +53,14 @@ export default function ProfileView({
 
       {/* User Details */}
       <div className="mt-10 border-t border-[#243340] p-4 text-sm text-white text-center">
-        <p>
-          Member since:{" "}
-          {user?.createdAt
-            ? new Date(user.createdAt).toLocaleDateString()
-            : "—"}
-        </p>
+        {isMe && (
+          <p>
+            Member since:{" "}
+            {user?.createdAt
+              ? new Date(user.createdAt).toLocaleDateString()
+              : "—"}
+          </p>
+        )}
 
         {/* Options for Your Own Profile */}
         {isMe && (
