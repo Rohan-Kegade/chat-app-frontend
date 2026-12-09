@@ -1,16 +1,50 @@
-# React + Vite
+# Chat App
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A real-time chat web app. Sign up, find people, start a conversation and talk instantly, with unread badges for chats you have not opened yet.
 
-Currently, two official plugins are available:
+The backend is in [chat-app-backend](https://github.com/Rohan-Kegade/chat-app-backend).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Features
 
-## React Compiler
+- **Instant messaging**: messages arrive live through Socket.IO, with no refresh.
+- **Find people**: search users and start a one-to-one chat with a click.
+- **Chat list**: search your chats, see the latest message, and see an unread count on chats with new messages.
+- **Delete a chat** from the chat header menu.
+- **Accounts**: register, log in and log out, with the session kept in the browser.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Tech stack
 
-## Expanding the ESLint configuration
+React 19 · Vite · Tailwind CSS · React Router · Socket.IO client · Axios
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Quick start
+
+You need Node.js 20+ and the [backend](https://github.com/Rohan-Kegade/chat-app-backend) running (default `http://localhost:3000`).
+
+```bash
+npm install
+npm run dev
+```
+
+Open the URL Vite prints (http://localhost:5173 by default), register two accounts in two browsers, and start a chat between them.
+
+## Configuration
+
+| Variable | What it does |
+|---|---|
+| `VITE_BACKEND_URL` | Backend address for API calls and Socket.IO, e.g. `http://localhost:3000` |
+
+## Project structure
+
+```
+src/
+├── pages/          Login, Register, ChatPage
+├── components/     Sidebar (chat list, user search), ChatArea (header, messages, input)
+├── api/            Axios setup with the JWT attached to every request
+└── socket.js       Socket.IO connection
+```
+
+## Limitations
+
+- Only one-to-one chats.
+- The backend can delete single messages, change passwords, upload avatars and broadcast who is online, but the interface does not use those yet.
+- No automated tests yet.
